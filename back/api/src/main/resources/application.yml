@@ -1,0 +1,63 @@
+spring:
+  application:
+    name: gateway-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5440/gateway}
+    username: ${DATABASE_USER:gateway}
+    password: ${DATABASE_PASSWORD:}
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6390}
+      # O Redis é opcional: se ele cair, a API espera pouco e segue sem ele.
+      timeout: 250ms
+      connect-timeout: 250ms
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9392}
+    producer:
+      acks: all
+      properties:
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 8000
+    consumer:
+      group-id: gateway-api
+      auto-offset-reset: earliest
+      properties:
+        # Se um serviço cair sem avisar, outro assume as mensagens em 10 s, e não nos 45 s padrão.
+        session.timeout.ms: 10000
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  # Usa o IP informado pelo Nginx. O Tomcat só aceita isso de um proxy na rede interna.
+  forward-headers-strategy: native
+  port: ${PORT:8310}
+  error:
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  health:
+    redis:
+      enabled: false
+
+gateway:
+  # Requisições por minuto, por loja.
+  limite-por-minuto: ${LIMITE_POR_MINUTO:300}
+  outbox:
+    intervalo-ms: 500
+  loja-demo:
+    # Se preenchida, cria uma loja de demonstração com esta chave ao subir.
+    chave: ${LOJA_DEMO_CHAVE:}
+    webhook-url: ${LOJA_DEMO_WEBHOOK_URL:}
+    webhook-segredo: ${LOJA_DEMO_WEBHOOK_SEGREDO:}
+  webhook:
+    # Hosts da rede interna que podem receber webhooks, inclusive sem HTTPS. Vazio em produção.
+    hosts-internos: ${WEBHOOK_HOSTS_INTERNOS:}

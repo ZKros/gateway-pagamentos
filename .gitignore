@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+.gradle/
+bin/
+.env
+.env.*
+!.env.example
+*.log
+*.tsbuildinfo
+.idea/
+.vscode/
+.DS_Store

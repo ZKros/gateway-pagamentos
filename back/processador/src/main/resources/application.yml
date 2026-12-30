@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: gateway-processador
+  main:
+    # Com threads virtuais, nada mais seguraria o processo aberto.
+    keep-alive: true
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9392}
+    producer:
+      acks: all
+    consumer:
+      group-id: gateway-processador
+      auto-offset-reset: earliest
+      properties:
+        # Se um serviço cair sem avisar, outro assume as mensagens em 10 s, e não nos 45 s padrão.
+        session.timeout.ms: 10000
+    listener:
+      # Uma thread por partição do tópico.
+      concurrency: 3
+  threads:
+    virtual:
+      enabled: true
+
+processador:
+  # Simula a demora do banco ou da operadora do cartão.
+  atraso-ms: ${PROCESSADOR_ATRASO_MS:1500}

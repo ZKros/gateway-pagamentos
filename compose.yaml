@@ -1,0 +1,169 @@
+# docker compose up --build --wait
+# Com a interface do Kafka: docker compose --profile ferramentas up --build --wait
+#
+# As portas são diferentes das padrão, para conviver com outros projetos, e só abrem nesta máquina.
+name: gateway-pagamentos
+
+services:
+  front:
+    build:
+      context: front
+      dockerfile: ../infra/docker/front.Dockerfile
+    depends_on:
+      api: { condition: service_healthy }
+    volumes:
+      - ./infra/docker/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports: ['127.0.0.1:8300:8080']
+    mem_limit: 64m
+
+  api:
+    build:
+      context: back
+      dockerfile: ../infra/docker/back.Dockerfile
+      args: { MODULO: api }
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      kafka-topicos: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/gateway
+      DATABASE_USER: gateway
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?copie .env.example para .env}
+      REDIS_URL: redis://redis:6379
+      KAFKA_SERVERS: kafka:9092
+      LOJA_DEMO_CHAVE: ${LOJA_DEMO_CHAVE:?copie .env.example para .env}
+      LOJA_DEMO_WEBHOOK_URL: http://loja-exemplo:3000/webhook
+      LOJA_DEMO_WEBHOOK_SEGREDO: ${LOJA_DEMO_WEBHOOK_SEGREDO:?veja .env.example}
+      WEBHOOK_HOSTS_INTERNOS: loja-exemplo
+    ports: ['127.0.0.1:8310:8310']
+    healthcheck:
+      # A imagem não traz curl: o próprio bash abre a conexão.
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/8310 && printf "GET /actuator/health HTTP/1.0\r\n\r\n" >&3 && grep -q "200" <&3']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+
+  processador:
+    build:
+      context: back
+      dockerfile: ../infra/docker/back.Dockerfile
+      args: { MODULO: processador }
+    depends_on:
+      kafka-topicos: { condition: service_completed_successfully }
+    environment:
+      KAFKA_SERVERS: kafka:9092
+    mem_limit: 384m
+
+  notificador:
+    build:
+      context: back
+      dockerfile: ../infra/docker/back.Dockerfile
+      args: { MODULO: notificador }
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka-topicos: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/gateway
+      DATABASE_USER: gateway
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?copie .env.example para .env}
+      KAFKA_SERVERS: kafka:9092
+      # A loja de exemplo fica na rede interna, que o notificador bloqueia por padrão.
+      WEBHOOK_HOSTS_INTERNOS: loja-exemplo
+    mem_limit: 384m
+
+  loja-exemplo:
+    image: node:24-alpine
+    command: node /app/servidor.mjs
+    user: node
+    read_only: true
+    environment:
+      WEBHOOK_SEGREDO: ${LOJA_DEMO_WEBHOOK_SEGREDO:?veja .env.example}
+    volumes:
+      - ./loja-exemplo:/app:ro
+    ports: ['127.0.0.1:8330:3000']
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/avisos']
+      interval: 5s
+      retries: 10
+    mem_limit: 128m
+
+  postgres:
+    image: postgres:19-alpine
+    environment:
+      POSTGRES_USER: gateway
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copie .env.example para .env}
+      POSTGRES_DB: gateway
+    volumes:
+      # Desde a versão 18, a imagem guarda os dados em uma subpasta por versão.
+      - postgres-dados:/var/lib/postgresql
+    ports: ['127.0.0.1:5440:5432']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U gateway']
+      interval: 3s
+      retries: 20
+    mem_limit: 256m
+
+  redis:
+    image: redis:8.12-alpine
+    # Só cache e contadores: nada em disco, e o que é menos usado sai quando a memória enche.
+    command: redis-server --save "" --appendonly no --maxmemory 64mb --maxmemory-policy allkeys-lru
+    ports: ['127.0.0.1:6390:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      retries: 20
+    mem_limit: 128m
+
+  kafka:
+    image: apache/kafka:4.3.2
+    environment:
+      # Um nó só, nos dois papéis (KRaft, sem ZooKeeper).
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLADOR
+      # INTERNO para os contêineres; EXTERNO para programas rodando fora do Docker.
+      KAFKA_LISTENERS: INTERNO://:9092,CONTROLADOR://:9093,EXTERNO://:9392
+      KAFKA_ADVERTISED_LISTENERS: INTERNO://kafka:9092,EXTERNO://localhost:9392
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNO:PLAINTEXT,CONTROLADOR:PLAINTEXT,EXTERNO:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNO
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'false'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - kafka-dados:/var/lib/kafka/data
+    ports: ['127.0.0.1:9392:9392']
+    healthcheck:
+      test: ['CMD-SHELL', '/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null']
+      interval: 5s
+      timeout: 10s
+      retries: 20
+    mem_limit: 1g
+
+  kafka-topicos:
+    image: apache/kafka:4.3.2
+    depends_on:
+      kafka: { condition: service_healthy }
+    volumes:
+      - ./infra/kafka/criar-topicos.sh:/criar-topicos.sh:ro
+    entrypoint: ['sh', '/criar-topicos.sh']
+
+  kafka-ui:
+    profiles: [ferramentas]
+    image: ghcr.io/kafbat/kafka-ui:v1.5.1
+    depends_on:
+      kafka: { condition: service_healthy }
+    environment:
+      KAFKA_CLUSTERS_0_NAME: gateway
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+    ports: ['127.0.0.1:8320:8080']
+    mem_limit: 512m
+
+volumes:
+  postgres-dados:
+  kafka-dados:

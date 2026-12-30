@@ -1,0 +1,32 @@
+spring:
+  application:
+    name: gateway-notificador
+  main:
+    # Com threads virtuais, nada mais seguraria o processo aberto.
+    keep-alive: true
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5440/gateway}
+    username: ${DATABASE_USER:gateway}
+    password: ${DATABASE_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9392}
+    producer:
+      acks: all
+    consumer:
+      group-id: gateway-notificador
+      auto-offset-reset: earliest
+      properties:
+        # Se um serviço cair sem avisar, outro assume as mensagens em 10 s, e não nos 45 s padrão.
+        session.timeout.ms: 10000
+  threads:
+    virtual:
+      enabled: true
+
+notificador:
+  intervalo-ms: 500
+  # Tempo total para a loja responder.
+  prazo: 10s
+  # Espera depois de cada falha. Acabou a lista, a entrega é dada como falha.
+  esperas: ${NOTIFICADOR_ESPERAS:1m,5m,30m,2h,12h}
+  # Hosts da rede interna que podem receber webhooks. Vazio em produção.
+  hosts-internos: ${WEBHOOK_HOSTS_INTERNOS:}
