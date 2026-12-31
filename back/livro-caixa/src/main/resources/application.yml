@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: gateway-livro-caixa
+  main:
+    # Com threads virtuais, nada mais seguraria o processo aberto.
+    keep-alive: true
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5440/gateway}
+    username: ${DATABASE_USER:gateway}
+    password: ${DATABASE_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9392}
+    producer:
+      acks: all
+    consumer:
+      group-id: gateway-livro-caixa
+      auto-offset-reset: earliest
+      properties:
+        # Se um serviço cair sem avisar, outro assume as mensagens em 10 s, e não nos 45 s padrão.
+        session.timeout.ms: 10000
+  threads:
+    virtual:
+      enabled: true
+
+livro-caixa:
+  # Em pontos-base: 99 = 0,99%. Mudar aqui só vale para as próximas vendas: a tarifa cobrada fica no lançamento.
+  tarifas:
+    PIX: 99
+    CARTAO: 399

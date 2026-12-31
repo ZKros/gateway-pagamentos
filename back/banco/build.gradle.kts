@@ -1,4 +1,4 @@
-// Migrações do banco que a API e o notificador compartilham. Quem subir primeiro aplica; o Flyway trava o outro.
+// Migrações do banco que a API, o notificador e o livro-caixa compartilham. Quem subir primeiro aplica; o Flyway trava o outro.
 dependencies {
 	api("org.springframework.boot:spring-boot-starter-flyway")
 	api("org.springframework.boot:spring-boot-starter-jdbc")

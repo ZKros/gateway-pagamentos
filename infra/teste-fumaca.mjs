@@ -40,6 +40,15 @@ async function avisosDaLoja(ids) {
   throw new Error('A loja de exemplo não recebeu os avisos em 30 s');
 }
 
+async function lancamento(id) {
+  for (const fim = Date.now() + 30_000; Date.now() < fim; await esperar(500)) {
+    const { corpo } = await api('/extrato');
+    const achado = corpo.lancamentos.find((l) => l.cobrancaId === id);
+    if (achado) return { achado, extrato: corpo };
+  }
+  throw new Error(`Cobrança ${id} não entrou no extrato em 30 s`);
+}
+
 assert.equal((await fetch(`${BASE}/v1/cobrancas`)).status, 401, 'sem chave deve dar 401');
 
 const repetida = randomUUID();
@@ -56,6 +65,11 @@ assert.equal(r.cobranca.status, 'RECUSADA');
 assert.equal(r.cobranca.motivo, 'SALDO_INSUFICIENTE');
 assert.deepEqual(a.eventos.map((e) => e.status), ['PENDENTE', 'APROVADA']);
 
+const { achado, extrato } = await lancamento(aprovada.corpo.id);
+assert.equal(achado.liquidoCentavos + achado.tarifaCentavos, 5000);
+assert.ok(achado.tarifaCentavos > 0, 'a venda deve ter tarifa');
+assert.ok(!extrato.lancamentos.some((l) => l.cobrancaId === recusada.corpo.id), 'recusada não entra no extrato');
+
 const avisos = await avisosDaLoja([aprovada.corpo.id, recusada.corpo.id]);
 assert.deepEqual(avisos.map((x) => x.tipo).sort(), ['cobranca.aprovada', 'cobranca.recusada']);
 
@@ -66,4 +80,4 @@ const forjado = await fetch(`${LOJA}/webhook`, {
 });
 assert.equal(forjado.status, 401, 'a loja deve recusar aviso sem assinatura válida');
 
-console.log('Tudo certo: cobrança aprovada, recusada e repetida, e a loja avisada.');
+console.log('Tudo certo: cobrança aprovada, recusada e repetida, extrato lançado e a loja avisada.');

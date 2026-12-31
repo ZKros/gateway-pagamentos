@@ -20,7 +20,7 @@ Os itens com 🧪 têm teste automatizado que falha se a proteção quebrar.
 | 6 | Formulários validados no servidor | Bean Validation na cobrança (valor, método e tamanho da descrição) e na `Idempotency-Key`; a URL do webhook tem validação própria. O Nginx limita o corpo a 16 KB. 🧪 |
 | 7 | Proteção contra XSS | O React escapa todo conteúdo, sem `dangerouslySetInnerHTML`. A loja de exemplo escapa o que mostra. CSP `default-src 'self'` no Nginx. |
 | 8 | Monitoramento de atividade suspeita | Log `seguranca` para chave ausente ou inválida (com o IP) e para excesso de requisições, sem registrar a chave. |
-| 9 | Rotas de admin travadas | Não há área de administração. Uma loja não vê nem altera cobranças, webhook ou avisos de outra. 🧪 |
+| 9 | Rotas de admin travadas | Não há área de administração. Uma loja não vê nem altera cobranças, extrato, webhook ou avisos de outra. 🧪 |
 | 10 | Consultas parametrizadas | Só `JdbcClient` com parâmetros. Nenhum SQL é montado com texto vindo de fora. |
 | 11 | Variáveis de ambiente conferidas | O Compose não sobe sem as variáveis do `.env`. A API não sobe com a chave ou o segredo de demonstração curtos ou iguais aos do `.env.example`. 🧪 |
 | 12 | Rate limiting | 300 requisições por minuto por loja, contadas no Redis. 🧪 |
@@ -38,7 +38,7 @@ Os itens com 🧪 têm teste automatizado que falha se a proteção quebrar.
 | 24 | Histórico do git sem segredos vazados | gitleaks em todo o histórico, a cada push. Secret scanning com push protection ligado no GitHub. |
 | 25 | Chaves comprometidas revogadas | Nenhuma chave real foi exposta. Os valores do `.env.example` são só de exemplo, e a API os recusa. |
 | 26 | Revisão de segurança | CodeQL (Java, TypeScript e Actions) em todo push, mais esta revisão manual. |
-| 27 | Testes das proteções | `CobrancaTest` e `WebhookTest` (acesso, isolamento entre lojas, validação), `LimiteDeRequisicoesTest`, `LojaDemoTest`, `DnsSemRedeInternaTest` e `NotificadorTest` (SSRF, redirecionamento, assinatura, prazo). |
+| 27 | Testes das proteções | `CobrancaTest`, `ExtratoTest` e `WebhookTest` (acesso, isolamento entre lojas, validação), `LivroCaixaTest` (lançamento repetido, desequilibrado ou alterado), `LimiteDeRequisicoesTest`, `LojaDemoTest`, `DnsSemRedeInternaTest` e `NotificadorTest` (SSRF, redirecionamento, assinatura, prazo). |
 
 ## Webhooks
 
@@ -50,5 +50,5 @@ A loja escolhe a URL que o servidor vai chamar, o que abre espaço para SSRF. O 
 - As chaves de API não expiram, e ainda não há rota para trocá-las.
 - Tentativas com chave inválida são registradas, mas não limitadas por IP. O que protege é o tamanho da chave.
 - Sem o Redis, o limite de requisições deixa de ser aplicado até ele voltar.
-- A API e o notificador usam o mesmo usuário do PostgreSQL, que é dono do banco.
+- A API, o notificador e o livro-caixa usam o mesmo usuário do PostgreSQL, que é dono do banco.
 - Kafka e Redis não têm senha: confiam na rede interna do Compose.

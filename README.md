@@ -1,6 +1,6 @@
 # Gateway de pagamentos
 
-Simulador de gateway de pagamentos: a loja cria uma cobrança, um processador aprova ou recusa, o painel mostra o resultado em segundos e a loja recebe um webhook assinado. Continua funcionando quando o Kafka, o Redis ou a própria loja caem, sem perder nem duplicar cobranças.
+Simulador de gateway de pagamentos: a loja cria uma cobrança, um processador aprova ou recusa, o painel mostra o resultado em segundos, o livro-caixa lança o valor no extrato e a loja recebe um webhook assinado. Continua funcionando quando o Kafka, o Redis ou a própria loja caem, sem perder nem duplicar cobranças.
 
 **Java 25 + Spring Boot 4 · Kafka · Redis · PostgreSQL · React 19 + TypeScript · Docker**
 
@@ -34,9 +34,15 @@ curl http://localhost:8310/v1/cobrancas \
   -d '{"valorCentavos": 4990, "metodo": "PIX", "descricao": "Pedido 42"}'
 ```
 
-Repetir o comando devolve a mesma cobrança. `GET /v1/cobrancas` lista, e `GET /v1/cobrancas/{id}` traz o histórico.
+Repetir o comando devolve a mesma cobrança. `GET /v1/cobrancas` lista, `GET /v1/cobrancas/{id}` traz o histórico, e `GET /v1/extrato` mostra o saldo.
 
 Valores com 51 centavos são recusados por saldo insuficiente, e acima de R$ 10.000,00, por limite.
+
+## Extrato
+
+Cada cobrança aprovada vira um lançamento em partidas dobradas: o valor cheio de um lado; do outro, o que é da loja e a tarifa do gateway (0,99% no Pix e 3,99% no cartão, fictícias). O PostgreSQL recusa lançamento que não fecha, e nada é alterado depois.
+
+![Extrato com o saldo e os lançamentos](docs/extrato.png)
 
 ## Receber os avisos
 
@@ -64,6 +70,7 @@ back/
   api/              cobranças, autenticação, outbox
   processador/      aprova ou recusa
   notificador/      envia os webhooks, com novas tentativas
+  livro-caixa/      lança as vendas em partidas dobradas
   banco/            migrações do PostgreSQL
   comum/            eventos, tópicos e tratamento de erros do Kafka
   testes-apoio/     PostgreSQL, Kafka e Redis embutidos para os testes

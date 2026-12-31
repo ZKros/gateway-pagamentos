@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { ErroDaApi, listar } from './api';
 import { Cobrancas } from './Cobrancas';
+import { Extrato } from './Extrato';
 import { Webhook } from './Webhook';
 
 const GUARDADA = 'gateway.chave';
@@ -25,14 +26,14 @@ export function App() {
   return chave ? <Painel chave={chave} sair={sair} /> : <Entrada entrar={entrar} />;
 }
 
-const PAGINAS = { cobrancas: 'Cobranças', webhook: 'Webhook' };
+const PAGINAS = { cobrancas: 'Cobranças', extrato: 'Extrato', webhook: 'Webhook' };
 
 function Painel({ chave, sair }: { chave: string; sair: () => void }) {
   const [pagina, setPagina] = useState<keyof typeof PAGINAS>('cobrancas');
   return (
     <div className="mx-auto max-w-5xl px-4 py-8">
       <header className="flex items-baseline justify-between gap-4">
-        <nav className="flex gap-6">
+        <nav className="flex flex-wrap gap-x-6 gap-y-1">
           {Object.entries(PAGINAS).map(([id, nome]) => (
             <button
               key={id}
@@ -46,7 +47,9 @@ function Painel({ chave, sair }: { chave: string; sair: () => void }) {
         </nav>
         <button onClick={sair} className="link">Sair</button>
       </header>
-      {pagina === 'cobrancas' ? <Cobrancas chave={chave} /> : <Webhook chave={chave} />}
+      {pagina === 'cobrancas' && <Cobrancas chave={chave} />}
+      {pagina === 'extrato' && <Extrato chave={chave} />}
+      {pagina === 'webhook' && <Webhook chave={chave} />}
     </div>
   );
 }
