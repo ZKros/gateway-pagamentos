@@ -15,7 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** Toda rota exige a chave da loja, menos o health check. Rota nova já nasce protegida. */
+/** Toda rota exige a chave da loja. Rota nova já nasce protegida. O health check e as métricas ficam em outra porta. */
 @Component
 class AutenticacaoFilter extends OncePerRequestFilter {
 
@@ -30,11 +30,6 @@ class AutenticacaoFilter extends OncePerRequestFilter {
 	AutenticacaoFilter(LojaRepository lojas, LimiteDeRequisicoes limite) {
 		this.lojas = lojas;
 		this.limite = limite;
-	}
-
-	@Override
-	protected boolean shouldNotFilter(HttpServletRequest request) {
-		return request.getRequestURI().equals("/actuator/health");
 	}
 
 	@Override

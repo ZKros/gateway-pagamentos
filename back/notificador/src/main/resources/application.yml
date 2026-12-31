@@ -1,9 +1,6 @@
 spring:
   application:
     name: gateway-notificador
-  main:
-    # Com threads virtuais, nada mais seguraria o processo aberto.
-    keep-alive: true
   datasource:
     url: ${DATABASE_URL:jdbc:postgresql://localhost:5440/gateway}
     username: ${DATABASE_USER:gateway}
@@ -21,6 +18,16 @@ spring:
   threads:
     virtual:
       enabled: true
+
+server:
+  # Só serve as métricas, para a rede interna.
+  port: ${PORT:8312}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: prometheus
 
 notificador:
   intervalo-ms: 500

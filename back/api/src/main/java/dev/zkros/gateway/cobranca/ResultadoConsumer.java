@@ -10,13 +10,16 @@ import org.springframework.stereotype.Component;
 class ResultadoConsumer {
 
 	private final CobrancaService servico;
+	private final MetricasDeCobranca metricas;
 
-	ResultadoConsumer(CobrancaService servico) {
+	ResultadoConsumer(CobrancaService servico, MetricasDeCobranca metricas) {
 		this.servico = servico;
+		this.metricas = metricas;
 	}
 
 	@KafkaListener(topics = Topicos.COBRANCA_RESULTADO)
 	void receber(String mensagem) {
-		servico.registrarResultado(EventoJson.ler(mensagem, CobrancaResultado.class));
+		// Aqui a transação já foi confirmada: a métrica nunca conta um resultado desfeito.
+		servico.registrarResultado(EventoJson.ler(mensagem, CobrancaResultado.class)).ifPresent(metricas::concluida);
 	}
 }

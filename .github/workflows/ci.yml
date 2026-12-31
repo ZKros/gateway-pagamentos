@@ -61,7 +61,8 @@ jobs:
           echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> .env
           echo "LOJA_DEMO_CHAVE=$(openssl rand -hex 24)" >> .env
           echo "LOJA_DEMO_WEBHOOK_SEGREDO=$(openssl rand -hex 24)" >> .env
-      - run: docker compose up --build --wait
+      - run: docker compose --profile observabilidade up --build --wait
       - run: node --env-file=.env infra/teste-fumaca.mjs
+      - run: node infra/teste-observabilidade.mjs
       - if: failure()
-        run: docker compose logs --tail 200
+        run: docker compose --profile observabilidade logs --tail 200

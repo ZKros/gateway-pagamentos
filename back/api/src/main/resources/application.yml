@@ -40,10 +40,13 @@ server:
     include-message: never
 
 management:
+  server:
+    # Porta à parte, só para a rede interna: nem o health check nem as métricas passam pela porta da API.
+    port: ${MANAGEMENT_PORT:8311}
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
   health:
     redis:
       enabled: false

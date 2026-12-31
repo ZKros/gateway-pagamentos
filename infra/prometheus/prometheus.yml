@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['api:8311']
+
+  - job_name: notificador
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['notificador:8312']
+
+  # O atraso é medido no Kafka, e não nos serviços: assim aparece mesmo com o consumidor fora do ar.
+  - job_name: kafka
+    static_configs:
+      - targets: ['kafka-exporter:9308']
