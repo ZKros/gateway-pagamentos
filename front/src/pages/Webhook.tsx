@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { FormEvent } from 'react';
-import { buscarWebhook, listarEntregas, reenviar, removerWebhook, salvarWebhook, type Entrega } from './api';
-import { dataHora } from './datas';
+import { buscarWebhook, listarEntregas, reenviar, removerWebhook, salvarWebhook, type Entrega } from '../lib/api';
+import { dataHora } from '../lib/datas';
 
 const TIPO: Record<string, string> = {
   'cobranca.aprovada': 'Cobrança aprovada',

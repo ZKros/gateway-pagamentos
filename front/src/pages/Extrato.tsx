@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { buscarExtrato } from './api';
-import { dataHora } from './datas';
-import { reais } from './dinheiro';
+import { buscarExtrato } from '../lib/api';
+import { dataHora } from '../lib/datas';
+import { reais } from '../lib/dinheiro';
 
 export function Extrato({ chave }: { chave: string }) {
   const extrato = useQuery({ queryKey: ['extrato'], queryFn: () => buscarExtrato(chave), refetchInterval: 5000 });
