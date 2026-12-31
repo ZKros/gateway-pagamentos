@@ -35,6 +35,21 @@ export interface Entrega {
   entregueEm: string | null;
 }
 
+export interface Extrato {
+  saldoCentavos: number;
+  lancamentos: {
+    id: number;
+    cobrancaId: string;
+    descricao: string;
+    metodo: Metodo;
+    valorCentavos: number;
+    tarifaCentavos: number;
+    liquidoCentavos: number;
+    saldoCentavos: number;
+    ocorridoEm: string;
+  }[];
+}
+
 export type NovaCobranca = Pick<Cobranca, 'valorCentavos' | 'metodo' | 'descricao'>;
 
 export class ErroDaApi extends Error {
@@ -69,6 +84,8 @@ export const criar = (chave: string, idempotencia: string, nova: NovaCobranca) =
     headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencia },
     body: JSON.stringify(nova),
   });
+
+export const buscarExtrato = (chave: string) => chamar<Extrato>(chave, '/extrato');
 
 export const buscarWebhook = (chave: string) =>
   chamar<Webhook>(chave, '/webhook').catch((erro: unknown) => {

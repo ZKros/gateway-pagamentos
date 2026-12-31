@@ -13,6 +13,8 @@ flowchart LR
   api -- cobranca.concluida --> kafka
   kafka --> notif[Notificador]
   notif <--> pg
+  kafka --> livro[Livro-caixa]
+  livro --> pg
   notif -- webhook assinado --> loja
 ```
 
@@ -23,6 +25,7 @@ flowchart LR
 | PostgreSQL | Cobranças, histórico e outbox. É a fonte da verdade. | A API não atende. |
 | Kafka | Eventos entre os serviços. | A API continua criando cobranças. Elas ficam pendentes e andam quando ele volta. |
 | Notificador | Nada: a fila de avisos fica no PostgreSQL. | As cobranças seguem. Os avisos saem quando ele volta. |
+| Livro-caixa | Nada: os lançamentos ficam no PostgreSQL. | As cobranças seguem. O extrato se completa quando ele volta. |
 | Redis | Limite de requisições e respostas de repetição. | A API fica mais lenta e sem limite de requisições. Nada se perde nem se duplica. |
 
 ## Decisões
@@ -39,13 +42,19 @@ flowchart LR
 | O notificador cai no meio de um envio | Cada aviso é reservado por tempo limitado. A reserva vence e ele é enviado de novo, com o mesmo ID. |
 | A loja precisa saber que o aviso é verdadeiro | Assinatura HMAC-SHA256 do horário e do corpo. |
 | A loja cadastra uma URL que aponta para a rede interna (SSRF) | O IP é conferido no momento da conexão, redirecionamentos não são seguidos e o motivo da falha é genérico. |
+| O saldo da loja não pode divergir das vendas | **Partidas dobradas:** cada venda debita o valor cheio e credita a loja e a tarifa. O saldo é a soma das partidas, sem número guardado à parte. |
+| Um erro no código estraga o livro-caixa | O PostgreSQL recusa, no commit, lançamento em que débitos e créditos não batem, e recusa alterar ou apagar. |
+| O mesmo evento interessa a dois serviços | Cada um lê o tópico em um grupo próprio, no seu ritmo. |
 | Vazamento do banco expõe as chaves das lojas | Só o SHA-256 da chave é gravado. |
 
 ## Limites conhecidos
 
 - Os pagamentos são simulados: não há Pix nem cartão de verdade, e a API não recebe número de cartão.
 - O segredo do webhook fica em texto no banco, porque é preciso dele para assinar. Em produção, seria cifrado com uma chave externa.
-- A API e o notificador compartilham o mesmo banco: é mais simples, mas os dois dependem das mesmas tabelas (`back/banco`).
+- A API, o notificador e o livro-caixa compartilham o mesmo banco: é mais simples, mas os três dependem das mesmas tabelas (`back/banco`).
+- O saldo soma todos os lançamentos da loja a cada consulta. Com muito volume, seria preciso guardar fechamentos periódicos.
+- O livro-caixa só registra vendas: não há estorno nem saque, e as tarifas (0,99% no Pix e 3,99% no cartão) são fictícias.
+- Um serviço novo só encontra no Kafka os eventos ainda guardados: 7 dias, por padrão.
 - Muitos avisos para lojas lentas ainda podem ocupar os 50 envios simultâneos: não há cota por loja.
 - As linhas já publicadas do outbox ainda não são apagadas.
 - As mensagens no `-dlt` precisam ser vistas à mão, pela interface do Kafka.
@@ -53,6 +62,5 @@ flowchart LR
 
 ## Próximas etapas
 
-1. **Livro-caixa:** consome os resultados e mantém o saldo da loja em partidas dobradas.
-2. **Loja de exemplo:** hoje só recebe os webhooks; falta uma vitrine que crie as cobranças.
-3. **Observabilidade:** Prometheus e Grafana em um perfil do Compose.
+1. **Loja de exemplo:** hoje só recebe os webhooks; falta uma vitrine que crie as cobranças.
+2. **Observabilidade:** Prometheus e Grafana em um perfil do Compose.

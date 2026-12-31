@@ -72,6 +72,21 @@ services:
       WEBHOOK_HOSTS_INTERNOS: loja-exemplo
     mem_limit: 384m
 
+  livro-caixa:
+    build:
+      context: back
+      dockerfile: ../infra/docker/back.Dockerfile
+      args: { MODULO: livro-caixa }
+    depends_on:
+      postgres: { condition: service_healthy }
+      kafka-topicos: { condition: service_completed_successfully }
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/gateway
+      DATABASE_USER: gateway
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:?copie .env.example para .env}
+      KAFKA_SERVERS: kafka:9092
+    mem_limit: 384m
+
   loja-exemplo:
     image: node:24-alpine
     command: node /app/servidor.mjs
