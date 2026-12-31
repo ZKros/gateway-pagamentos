@@ -92,7 +92,11 @@ services:
     command: node /app/servidor.mjs
     user: node
     read_only: true
+    depends_on:
+      api: { condition: service_healthy }
     environment:
+      GATEWAY_URL: http://api:8310
+      GATEWAY_CHAVE: ${LOJA_DEMO_CHAVE:?copie .env.example para .env}
       WEBHOOK_SEGREDO: ${LOJA_DEMO_WEBHOOK_SEGREDO:?veja .env.example}
     volumes:
       - ./loja-exemplo:/app:ro

@@ -58,9 +58,9 @@ flowchart LR
 - Muitos avisos para lojas lentas ainda podem ocupar os 50 envios simultâneos: não há cota por loja.
 - As linhas já publicadas do outbox ainda não são apagadas.
 - As mensagens no `-dlt` precisam ser vistas à mão, pela interface do Kafka.
+- A loja de exemplo guarda os pedidos na memória: eles somem quando ela reinicia, mas as cobranças continuam no gateway.
 - O Kafka tem um nó só. Em produção seriam pelo menos três.
 
 ## Próximas etapas
 
-1. **Loja de exemplo:** hoje só recebe os webhooks; falta uma vitrine que crie as cobranças.
-2. **Observabilidade:** Prometheus e Grafana em um perfil do Compose.
+1. **Observabilidade:** Prometheus e Grafana em um perfil do Compose.

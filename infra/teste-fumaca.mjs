@@ -40,6 +40,21 @@ async function avisosDaLoja(ids) {
   throw new Error('A loja de exemplo não recebeu os avisos em 30 s');
 }
 
+async function comprar(produto) {
+  const resposta = await fetch(`${LOJA}/pedidos`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ compra: randomUUID().replaceAll('-', ''), produto, metodo: 'PIX' }),
+  });
+  assert.equal(resposta.status, 201);
+  const { id } = await resposta.json();
+  for (const fim = Date.now() + 30_000; Date.now() < fim; await esperar(500)) {
+    const pedido = await (await fetch(`${LOJA}/pedidos/${id}`)).json();
+    if (pedido.situacao !== 'AGUARDANDO') return pedido;
+  }
+  throw new Error(`Pedido ${id} não foi confirmado em 30 s`);
+}
+
 async function lancamento(id) {
   for (const fim = Date.now() + 30_000; Date.now() < fim; await esperar(500)) {
     const { corpo } = await api('/extrato');
@@ -80,4 +95,9 @@ const forjado = await fetch(`${LOJA}/webhook`, {
 });
 assert.equal(forjado.status, 401, 'a loja deve recusar aviso sem assinatura válida');
 
-console.log('Tudo certo: cobrança aprovada, recusada e repetida, extrato lançado e a loja avisada.');
+const [comprado, negado] = await Promise.all([comprar('cerrado'), comprar('coador')]);
+assert.equal(comprado.situacao, 'APROVADO');
+assert.equal(negado.situacao, 'RECUSADO');
+assert.equal(negado.motivo, 'SALDO_INSUFICIENTE');
+
+console.log('Tudo certo: cobrança aprovada, recusada e repetida, extrato lançado, loja avisada e compras na vitrine.');

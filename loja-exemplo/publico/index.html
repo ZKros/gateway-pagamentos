@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Torra Norte, café fresco</title>
+    <link rel="icon" href="/produtos/cerrado.svg">
+    <link rel="stylesheet" href="/loja.css">
+    <script type="module" src="/loja.js"></script>
+  </head>
+  <body>
+    <header>
+      <a href="#/" class="marca">Torra Norte</a>
+      <p>Loja de demonstração: nenhum pagamento é de verdade.</p>
+    </header>
+
+    <main id="tela" tabindex="-1"></main>
+
+    <dialog id="pagamento" aria-labelledby="titulo-pagamento">
+      <form>
+        <h2 id="titulo-pagamento"></h2>
+        <p class="preco"></p>
+        <fieldset>
+          <legend>Como quer pagar?</legend>
+          <label><input type="radio" name="metodo" value="PIX" checked> Pix</label>
+          <label><input type="radio" name="metodo" value="CARTAO"> Cartão</label>
+        </fieldset>
+        <p class="erro" role="alert"></p>
+        <div class="acoes">
+          <button class="botao" type="submit">Pagar</button>
+          <button class="discreto" type="button">Cancelar</button>
+        </div>
+      </form>
+    </dialog>
+
+    <template id="modelo-produto">
+      <li>
+        <img alt="" width="200" height="200">
+        <h2></h2>
+        <p class="detalhe"></p>
+        <p class="recusa" hidden></p>
+        <div class="compra">
+          <span class="preco"></span>
+          <button class="botao" type="button">Comprar</button>
+        </div>
+      </li>
+    </template>
+
+    <template id="modelo-pedido">
+      <article class="pedido">
+        <img alt="" width="200" height="200">
+        <div>
+          <h1 role="status"></h1>
+          <p class="explicacao"></p>
+          <p class="resumo"></p>
+          <a href="#/" class="botao">Voltar para a loja</a>
+          <details>
+            <summary>O que aconteceu por trás</summary>
+            <ol></ol>
+          </details>
+        </div>
+      </article>
+    </template>
+  </body>
+</html>

@@ -19,10 +19,16 @@ docker compose up --build --wait
 | --- | --- |
 | http://localhost:8300 | Painel. Entre com o valor de `LOJA_DEMO_CHAVE`. |
 | http://localhost:8310 | API |
-| http://localhost:8330 | Loja de exemplo, com os avisos que ela recebeu |
+| http://localhost:8330 | Loja de exemplo: compre um produto e veja o pedido ser confirmado |
 | http://localhost:8320 | Interface do Kafka, só com `docker compose --profile ferramentas up --wait` |
 
 Para parar, `docker compose --profile ferramentas down`. Com `-v`, apaga também os dados.
+
+## Comprar na loja de exemplo
+
+A loja em http://localhost:8330 usa o gateway como qualquer cliente usaria: o servidor dela cria a cobrança com o preço do próprio catálogo e só confirma o pedido quando recebe o webhook assinado. A chave de API nunca chega ao navegador. Dois produtos são recusados de propósito, para mostrar esse caminho.
+
+![Pedido aprovado, com o que aconteceu por trás](docs/loja.png)
 
 ## Usar a API
 
@@ -56,7 +62,7 @@ Gateway-Assinatura: t=1798669310,v1=5d41…
 {"id": "0b6f…", "tipo": "cobranca.aprovada", "criadoEm": "…", "dados": {"id": "…", "valorCentavos": 4990, …}}
 ```
 
-- **Assinatura:** `v1` é o HMAC-SHA256, com o segredo, de `t` + `.` + corpo. Compare antes de confiar no conteúdo, como em [loja-exemplo/servidor.mjs](loja-exemplo/servidor.mjs).
+- **Assinatura:** `v1` é o HMAC-SHA256, com o segredo, de `t` + `.` + corpo. Compare antes de confiar no conteúdo, como em [loja-exemplo/src/assinatura.mjs](loja-exemplo/src/assinatura.mjs).
 - **Resposta:** qualquer 2xx em até 10 s confirma. Senão, o aviso é repetido por até 15 horas.
 - **Repetições:** o mesmo aviso pode chegar mais de uma vez, sempre com o mesmo `id`.
 
@@ -74,7 +80,10 @@ back/
   banco/            migrações do PostgreSQL
   comum/            eventos, tópicos e tratamento de erros do Kafka
   testes-apoio/     PostgreSQL, Kafka e Redis embutidos para os testes
-loja-exemplo/       recebe os webhooks e confere a assinatura
+loja-exemplo/       loja que vende usando o gateway, em Node sem dependências
+  src/              pedidos, API do gateway e webhook
+  publico/          páginas da vitrine
+  testes/
 infra/
   docker/           Dockerfiles e Nginx
   kafka/            criação dos tópicos
@@ -91,6 +100,7 @@ Os testes não precisam de Docker, só de Java 25 e Node 24:
 ```bash
 cd back && ./gradlew test
 cd front && npm install && npm test
+node --test loja-exemplo/testes/*.test.mjs
 ```
 
 Com o sistema no ar, `node --env-file=.env infra/teste-fumaca.mjs` confere o caminho completo. Para mexer na tela com recarga automática, use `npm run dev` em `front/`: ele fala com a API da porta 8310.

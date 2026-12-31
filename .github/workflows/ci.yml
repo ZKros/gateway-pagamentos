@@ -42,6 +42,16 @@ jobs:
       - run: npm run build
       - run: npm audit --audit-level=moderate
 
+  loja:
+    name: Loja de exemplo (testes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test loja-exemplo/testes/*.test.mjs
+
   docker:
     name: Sistema completo no Docker
     runs-on: ubuntu-latest
