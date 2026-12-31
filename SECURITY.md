@@ -32,7 +32,7 @@ Os itens com 🧪 têm teste automatizado que falha se a proteção quebrar.
 | 18 | Uploads com tipo e tamanho limitados | Não se aplica: não há upload de arquivos. |
 | 19 | Preços conferidos no servidor | Quem define o valor é a loja autenticada, como em todo gateway. O servidor confere os limites e recusa a mesma `Idempotency-Key` com outro valor. 🧪 |
 | 20 | Debug desligado em produção | Erros sem mensagem interna nem stack trace (Problem Details). O Actuator expõe só `health`, sem detalhes. A interface do Kafka só sobe com um perfil à parte. 🧪 |
-| 21 | Dependências vulneráveis atualizadas | `npm audit` no CI e Dependabot com alertas e PRs de correção (npm, Gradle e Actions). |
+| 21 | Dependências vulneráveis atualizadas | `npm audit` no CI e Dependabot com alertas e PRs de correção (npm, Gradle e Actions). As do Gradle chegam ao GitHub pelo workflow `dependencias.yml`. |
 | 22 | Pacotes sem uso removidos | O front tem só 3 dependências de produção. A loja de exemplo não tem nenhuma. |
 | 23 | Busca por arquivos expostos | `.gitignore` cobre `.env`, `build/`, `dist/` e `node_modules/`. A imagem do front leva só o resultado do build. |
 | 24 | Histórico do git sem segredos vazados | gitleaks em todo o histórico, a cada push. Secret scanning com push protection ligado no GitHub. |
