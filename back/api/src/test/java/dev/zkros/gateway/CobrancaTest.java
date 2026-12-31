@@ -141,7 +141,7 @@ class CobrancaTest extends ApiTestBase {
 
 	@ParameterizedTest
 	@ValueSource(strings = {"/v1/cobrancas", "/%761/cobrancas", "/v1;x=1/cobrancas", "/actuator/health;/../v1/cobrancas", "/v1/webhook", "/v1/webhook/entregas",
-			"/rota-que-nao-existe"})
+			"/actuator/health", "/actuator/prometheus", "/rota-que-nao-existe"})
 	void semChaveNadaPassa(String caminho) throws Exception {
 		// 400: o Tomcat recusa o caminho antes de chegar à aplicação.
 		assertThat(ler(caminho, null).statusCode()).isIn(400, 401);
@@ -155,14 +155,6 @@ class CobrancaTest extends ApiTestBase {
 			assertThat(cabecalhos.firstValue("Cache-Control")).contains("no-store");
 			assertThat(cabecalhos.firstValue("X-Content-Type-Options")).contains("nosniff");
 		}
-	}
-
-	@Test
-	void healthCheckEAbertoESemDetalhes() throws Exception {
-		var resposta = ler("/actuator/health", null);
-
-		assertThat(resposta.statusCode()).isEqualTo(200);
-		assertThat(json(resposta).has("components")).isFalse();
 	}
 
 	private void apagarCacheDeIdempotencia() {

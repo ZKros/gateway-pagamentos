@@ -2,6 +2,7 @@ package dev.zkros.gateway.notificador;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -58,11 +59,17 @@ class EntregaRepository {
 				.list();
 	}
 
-	void entregue(Envio envio) {
-		jdbc.sql("""
-				UPDATE entregas SET status = 'ENTREGUE', entregue_em = now(), ultimo_erro = NULL
-				WHERE id = :id AND status <> 'ENTREGUE'
-				""").param("id", envio.id()).update();
+	/** Devolve o tempo desde a criação da cobrança, ou vazio se a entrega já estava confirmada. */
+	Optional<Duration> entregue(Envio envio) {
+		return jdbc.sql("""
+				UPDATE entregas e SET status = 'ENTREGUE', entregue_em = now(), ultimo_erro = NULL
+				FROM cobrancas c
+				WHERE e.id = :id AND e.status <> 'ENTREGUE' AND c.id = e.cobranca_id
+				RETURNING extract(epoch FROM e.entregue_em - c.criada_em) * 1000 AS espera_ms
+				""")
+				.param("id", envio.id())
+				.query((rs, n) -> Duration.ofMillis(rs.getLong("espera_ms")))
+				.optional();
 	}
 
 	/** As falhas só valem se ninguém tentou de novo nesse meio-tempo: daí a conferência de {@code tentativas}. */

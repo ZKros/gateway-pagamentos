@@ -8,6 +8,7 @@ import dev.zkros.gateway.outbox.Outbox;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,13 +24,15 @@ public class CobrancaService {
 	private final CacheDeIdempotencia cache;
 	private final Outbox outbox;
 	private final TransactionTemplate transacao;
+	private final MetricasDeCobranca metricas;
 
 	CobrancaService(CobrancaRepository cobrancas, CacheDeIdempotencia cache, Outbox outbox,
-			TransactionTemplate transacao) {
+			TransactionTemplate transacao, MetricasDeCobranca metricas) {
 		this.cobrancas = cobrancas;
 		this.cache = cache;
 		this.outbox = outbox;
 		this.transacao = transacao;
+		this.metricas = metricas;
 	}
 
 	public Criacao criar(UUID lojaId, String chave, NovaCobranca nova) {
@@ -40,6 +43,9 @@ public class CobrancaService {
 
 		var cobranca = pendente(nova);
 		var inserida = transacao.execute(status -> gravar(lojaId, chave, nova, cobranca));
+		if (inserida) {
+			metricas.criada(cobranca);
+		}
 		// O cache só é preenchido depois do commit: nunca aponta para uma cobrança desfeita.
 		var resposta = inserida
 				? new RespostaGuardada(nova.hash(), cobranca)
@@ -73,8 +79,9 @@ public class CobrancaService {
 				StatusCobranca.PENDENTE, null, agora, agora);
 	}
 
+	/** Devolve a cobrança só na vez em que ela muda de estado: vazio se o resultado é repetido. */
 	@Transactional
-	public void registrarResultado(CobrancaResultado r) {
+	public Optional<Cobranca> registrarResultado(CobrancaResultado r) {
 		var status = r.aprovada() ? StatusCobranca.APROVADA : StatusCobranca.RECUSADA;
 		var concluida = cobrancas.concluir(r.cobrancaId(), status, r.motivo(), r.ocorridoEm());
 		if (concluida.isPresent()) {
@@ -86,6 +93,7 @@ public class CobrancaService {
 		} else if (!cobrancas.existe(r.cobrancaId())) {
 			throw new IllegalStateException("Resultado de cobrança desconhecida: " + r.cobrancaId());
 		}
+		return concluida.map(CobrancaRepository.Concluida::cobranca);
 	}
 
 	public List<Cobranca> listar(UUID lojaId, int limite) {

@@ -2,7 +2,7 @@
 
 Simulador de gateway de pagamentos: a loja cria uma cobrança, um processador aprova ou recusa, o painel mostra o resultado em segundos, o livro-caixa lança o valor no extrato e a loja recebe um webhook assinado. Continua funcionando quando o Kafka, o Redis ou a própria loja caem, sem perder nem duplicar cobranças.
 
-**Java 25 + Spring Boot 4 · Kafka · Redis · PostgreSQL · React 19 + TypeScript · Docker**
+**Java 25 + Spring Boot 4 · Kafka · Redis · PostgreSQL · React 19 + TypeScript · Docker · Prometheus + Grafana**
 
 ![Painel com cobranças aprovadas e recusadas](docs/painel.png)
 
@@ -21,8 +21,9 @@ docker compose up --build --wait
 | http://localhost:8310 | API |
 | http://localhost:8330 | Loja de exemplo: compre um produto e veja o pedido ser confirmado |
 | http://localhost:8320 | Interface do Kafka, só com `docker compose --profile ferramentas up --wait` |
+| http://localhost:8340 | Métricas no Grafana, só com `docker compose --profile observabilidade up --wait` |
 
-Para parar, `docker compose --profile ferramentas down`. Com `-v`, apaga também os dados.
+Para parar, `docker compose --profile ferramentas --profile observabilidade down`. Com `-v`, apaga também os dados.
 
 ## Comprar na loja de exemplo
 
@@ -68,6 +69,14 @@ Gateway-Assinatura: t=1798669310,v1=5d41…
 
 ![Página de webhooks com um aviso esperando nova tentativa](docs/webhook.png)
 
+## Métricas
+
+O perfil `observabilidade` sobe o Prometheus e um painel pronto no Grafana, só de leitura e sem login: cobranças por minuto, taxa de aprovação, tempo até o webhook e atraso (lag) de cada serviço no Kafka.
+
+O atraso é medido no próprio Kafka, então aparece mesmo com o serviço fora do ar. Para ver, pare o processador com `docker compose stop processador`, crie algumas cobranças e ligue de novo com `docker compose start processador`.
+
+![Painel do Grafana durante uma parada do processador](docs/metricas.png)
+
 ## Pastas
 
 ```
@@ -87,11 +96,13 @@ loja-exemplo/       loja que vende usando o gateway, em Node sem dependências
 infra/
   docker/           Dockerfiles e Nginx
   kafka/            criação dos tópicos
+  prometheus/       de onde as métricas são coletadas
+  grafana/          painel e fonte de dados
 docs/               arquitetura e decisões
 compose.yaml        sobe tudo
 ```
 
-As decisões técnicas e as próximas etapas estão em [docs/arquitetura.md](docs/arquitetura.md).
+As decisões técnicas e os limites conhecidos estão em [docs/arquitetura.md](docs/arquitetura.md).
 
 ## Desenvolver
 
@@ -103,4 +114,4 @@ cd front && npm install && npm test
 node --test loja-exemplo/testes/*.test.mjs
 ```
 
-Com o sistema no ar, `node --env-file=.env infra/teste-fumaca.mjs` confere o caminho completo. Para mexer na tela com recarga automática, use `npm run dev` em `front/`: ele fala com a API da porta 8310.
+Com o sistema no ar, `node --env-file=.env infra/teste-fumaca.mjs` confere o caminho completo. Com o perfil `observabilidade`, `node infra/teste-observabilidade.mjs`, logo em seguida, confere se todos os gráficos têm dados. Para mexer na tela com recarga automática, use `npm run dev` em `front/`: ele fala com a API da porta 8310.

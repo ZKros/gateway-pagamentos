@@ -16,6 +16,10 @@ flowchart LR
   kafka --> livro[Livro-caixa]
   livro --> pg
   notif -- webhook assinado --> loja
+  prom[Prometheus] -. métricas .-> api
+  prom -. métricas .-> notif
+  prom -. lag, pelo exporter .-> kafka
+  graf[Grafana] --> prom
 ```
 
 ## O papel de cada peça
@@ -27,6 +31,7 @@ flowchart LR
 | Notificador | Nada: a fila de avisos fica no PostgreSQL. | As cobranças seguem. Os avisos saem quando ele volta. |
 | Livro-caixa | Nada: os lançamentos ficam no PostgreSQL. | As cobranças seguem. O extrato se completa quando ele volta. |
 | Redis | Limite de requisições e respostas de repetição. | A API fica mais lenta e sem limite de requisições. Nada se perde nem se duplica. |
+| Prometheus e Grafana | Métricas de até 7 dias. São opcionais. | Os pagamentos não percebem. Faltam os pontos do período nos gráficos. |
 
 ## Decisões
 
@@ -45,6 +50,9 @@ flowchart LR
 | O saldo da loja não pode divergir das vendas | **Partidas dobradas:** cada venda debita o valor cheio e credita a loja e a tarifa. O saldo é a soma das partidas, sem número guardado à parte. |
 | Um erro no código estraga o livro-caixa | O PostgreSQL recusa, no commit, lançamento em que débitos e créditos não batem, e recusa alterar ou apagar. |
 | O mesmo evento interessa a dois serviços | Cada um lê o tópico em um grupo próprio, no seu ritmo. |
+| Um consumidor parado não informa o próprio atraso | O lag é medido no Kafka por um exporter, e não pelos serviços. |
+| As métricas não podem contar duas vezes a mesma cobrança | Só contam depois do commit, e só quando a cobrança é criada ou muda de estado. |
+| As métricas não podem ficar públicas | Saem por uma porta à parte (8311 na API, 8312 no notificador), que o Compose não abre fora da rede interna. |
 | Vazamento do banco expõe as chaves das lojas | Só o SHA-256 da chave é gravado. |
 
 ## Limites conhecidos
@@ -60,7 +68,6 @@ flowchart LR
 - As mensagens no `-dlt` precisam ser vistas à mão, pela interface do Kafka.
 - A loja de exemplo guarda os pedidos na memória: eles somem quando ela reinicia, mas as cobranças continuam no gateway.
 - O Kafka tem um nó só. Em produção seriam pelo menos três.
-
-## Próximas etapas
-
-1. **Observabilidade:** Prometheus e Grafana em um perfil do Compose.
+- Não há alertas: os gráficos precisam ser olhados.
+- O tempo até o webhook é estimado por faixas: os percentis são aproximados.
+- Se um serviço reiniciar, o que ele contou desde a última coleta (até 5 s) fica fora dos gráficos. O extrato e o histórico não dependem disso.

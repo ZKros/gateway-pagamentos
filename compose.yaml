@@ -1,5 +1,6 @@
 # docker compose up --build --wait
 # Com a interface do Kafka: docker compose --profile ferramentas up --build --wait
+# Com métricas e gráficos: docker compose --profile observabilidade up --build --wait
 #
 # As portas são diferentes das padrão, para conviver com outros projetos, e só abrem nesta máquina.
 name: gateway-pagamentos
@@ -38,7 +39,7 @@ services:
     ports: ['127.0.0.1:8310:8310']
     healthcheck:
       # A imagem não traz curl: o próprio bash abre a conexão.
-      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/8310 && printf "GET /actuator/health HTTP/1.0\r\n\r\n" >&3 && grep -q "200" <&3']
+      test: ['CMD', 'bash', '-c', 'exec 3<>/dev/tcp/127.0.0.1/8311 && printf "GET /actuator/health HTTP/1.0\r\n\r\n" >&3 && grep -q "200" <&3']
       interval: 5s
       timeout: 3s
       retries: 20
@@ -183,6 +184,59 @@ services:
     ports: ['127.0.0.1:8320:8080']
     mem_limit: 512m
 
+  kafka-exporter:
+    profiles: [observabilidade]
+    image: danielqsj/kafka-exporter:v1.12.0
+    depends_on:
+      kafka: { condition: service_healthy }
+    command:
+      - --kafka.server=kafka:9092
+      - --topic.filter=^pagamentos\.
+      - --group.filter=^gateway-
+    mem_limit: 64m
+
+  prometheus:
+    profiles: [observabilidade]
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-dados:/prometheus
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:9090/-/ready']
+      interval: 5s
+      retries: 20
+    mem_limit: 256m
+
+  grafana:
+    profiles: [observabilidade]
+    image: grafana/grafana:13.4.1
+    depends_on:
+      prometheus: { condition: service_healthy }
+    environment:
+      # Só leitura e sem usuário nenhum: não há senha padrão para alguém tentar.
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_BASIC_ENABLED: 'false'
+      GF_AUTH_DISABLE_LOGIN_FORM: 'true'
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: 'true'
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/provisioning/dashboards/gateway.json
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+    volumes:
+      - ./infra/grafana:/etc/grafana/provisioning:ro
+    ports: ['127.0.0.1:8340:3000']
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/health']
+      interval: 5s
+      retries: 30
+    mem_limit: 512m
+
 volumes:
   postgres-dados:
   kafka-dados:
+  prometheus-dados:

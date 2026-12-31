@@ -9,6 +9,7 @@ import dev.zkros.gateway.apoio.Embutidos;
 import dev.zkros.gateway.comum.CobrancaConcluida;
 import dev.zkros.gateway.comum.EventoJson;
 import dev.zkros.gateway.comum.Topicos;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
@@ -20,6 +21,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +33,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(properties = {"notificador.intervalo-ms=50", "notificador.prazo=1s", "notificador.esperas=50ms,100ms",
-		"notificador.hosts-internos=localhost", "spring.main.keep-alive=false"})
+		"notificador.hosts-internos=localhost"})
 class NotificadorTest {
 
 	private static final String SEGREDO = "segredo-de-teste";
@@ -56,6 +58,9 @@ class NotificadorTest {
 
 	@Autowired
 	JdbcClient jdbc;
+
+	@Autowired
+	MeterRegistry metricas;
 
 	private final List<Recebido> recebidos = new CopyOnWriteArrayList<>();
 	private final UUID lojaId = UUID.randomUUID();
@@ -110,6 +115,22 @@ class NotificadorTest {
 		esperarStatus(evento, "ENTREGUE");
 		assertThat(recebidos).hasSize(3);
 		assertThat(recebidos).extracting(Recebido::eventoId).containsOnly(recebidos.getFirst().eventoId());
+	}
+
+	@Test
+	void medeOTempoSoQuandoALojaConfirma() {
+		lojaResponde("localhost", (troca, n) -> troca.sendResponseHeaders(n < 3 ? 500 : 200, -1));
+		var tempo = metricas.get("gateway.webhook.tempo").timer();
+		var antes = tempo.count();
+		var totalAntes = tempo.totalTime(TimeUnit.SECONDS);
+		var evento = evento("APROVADA");
+		jdbc.sql("UPDATE cobrancas SET criada_em = now() - interval '1 minute' WHERE id = ?")
+				.param(evento.cobrancaId()).update();
+
+		publicar(evento);
+
+		await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> assertThat(tempo.count()).isEqualTo(antes + 1));
+		assertThat(tempo.totalTime(TimeUnit.SECONDS) - totalAntes).isBetween(60.0, 80.0);
 	}
 
 	@Test

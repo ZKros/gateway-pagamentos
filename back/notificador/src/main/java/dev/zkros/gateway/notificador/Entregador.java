@@ -22,14 +22,17 @@ class Entregador {
 
 	private final EntregaRepository entregas;
 	private final Carteiro carteiro;
+	private final MetricasDeEntrega metricas;
 	private final List<Duration> esperas;
 	private final Duration reserva;
 	private final Semaphore vagas = new Semaphore(SIMULTANEOS);
 	private final ExecutorService envios = Executors.newVirtualThreadPerTaskExecutor();
 
-	Entregador(EntregaRepository entregas, Carteiro carteiro, NotificadorProperties config) {
+	Entregador(EntregaRepository entregas, Carteiro carteiro, MetricasDeEntrega metricas,
+			NotificadorProperties config) {
 		this.entregas = entregas;
 		this.carteiro = carteiro;
+		this.metricas = metricas;
 		this.esperas = config.esperas();
 		// Bem maior que o prazo do envio: a reserva só vence se o processo caiu.
 		this.reserva = config.prazo().multipliedBy(3).plusSeconds(10);
@@ -57,7 +60,7 @@ class Entregador {
 		try {
 			var erro = carteiro.enviar(envio);
 			if (erro == null) {
-				entregas.entregue(envio);
+				entregas.entregue(envio).ifPresent(metricas::entregue);
 			} else if (envio.tentativa() <= esperas.size()) {
 				entregas.tentarDepois(envio, erro, esperas.get(envio.tentativa() - 1));
 			} else {
