@@ -16,7 +16,8 @@ export function criarApp({ gateway, segredoDoWebhook }) {
   const loja = criarLoja(gateway);
   const arquivos = arquivosPublicos();
 
-  const rotas = {
+  // Map, e não um objeto: a chave vem do navegador e não pode alcançar nada herdado.
+  const rotas = new Map(Object.entries({
     'GET /catalogo': (_, resposta) => responderJson(resposta, 200, CATALOGO),
 
     'POST /pedidos': async (pedido, resposta) => {
@@ -34,12 +35,12 @@ export function criarApp({ gateway, segredoDoWebhook }) {
     },
 
     'GET /avisos': (_, resposta) => responderJson(resposta, 200, loja.avisos()),
-  };
+  }));
 
   async function atender(pedido, resposta) {
     const caminho = pedido.url.split('?')[0];
-    const rota = rotas[`${pedido.method} ${caminho}`];
-    if (rota) return rota(pedido, resposta);
+    const rota = rotas.get(`${pedido.method} ${caminho}`);
+    if (typeof rota === 'function') return rota(pedido, resposta);
 
     if (pedido.method === 'GET') {
       const id = /^\/pedidos\/([0-9a-f-]{36})$/.exec(caminho)?.[1];
