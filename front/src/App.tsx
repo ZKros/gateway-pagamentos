@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { ErroDaApi, listar } from './api';
-import { Cobrancas } from './Cobrancas';
-import { Extrato } from './Extrato';
-import { Webhook } from './Webhook';
+import { useState } from 'react';
+import { Cobrancas } from './pages/Cobrancas';
+import { Entrada } from './pages/Entrada';
+import { Extrato } from './pages/Extrato';
+import { Webhook } from './pages/Webhook';
 
 const GUARDADA = 'gateway.chave';
 
@@ -51,41 +51,5 @@ function Painel({ chave, sair }: { chave: string; sair: () => void }) {
       {pagina === 'extrato' && <Extrato chave={chave} />}
       {pagina === 'webhook' && <Webhook chave={chave} />}
     </div>
-  );
-}
-
-function Entrada({ entrar }: { entrar: (chave: string) => void }) {
-  const [erro, setErro] = useState('');
-  const [enviando, setEnviando] = useState(false);
-
-  async function enviar(evento: FormEvent<HTMLFormElement>) {
-    evento.preventDefault();
-    const chave = String(new FormData(evento.currentTarget).get('chave')).trim();
-    setErro('');
-    setEnviando(true);
-    try {
-      await listar(chave);
-      entrar(chave);
-    } catch (e) {
-      setErro(e instanceof ErroDaApi ? e.message : 'Não foi possível falar com a API.');
-      setEnviando(false);
-    }
-  }
-
-  return (
-    <main className="mx-auto max-w-sm px-4 pt-24">
-      <h1 className="text-2xl font-semibold">Gateway de pagamentos</h1>
-      <form onSubmit={enviar} className="mt-6 space-y-4">
-        <label className="block">
-          Chave de API da loja
-          <input name="chave" type="password" required autoFocus autoComplete="off" className="campo" />
-        </label>
-        <p className="text-sm text-stone-600">
-          Na demonstração, é o valor de <code>LOJA_DEMO_CHAVE</code> no arquivo <code>.env</code>.
-        </p>
-        {erro && <p role="alert" className="text-red-700">{erro}</p>}
-        <button disabled={enviando} className="botao w-full">{enviando ? 'Entrando…' : 'Entrar'}</button>
-      </form>
-    </main>
   );
 }

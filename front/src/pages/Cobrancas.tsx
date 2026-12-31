@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, type FormEvent } from 'react';
-import { criar, detalhar, listar, type Metodo, type NovaCobranca, type Status } from './api';
-import { dataHora } from './datas';
-import { lerCentavos, reais } from './dinheiro';
+import { criar, detalhar, listar, type Metodo, type NovaCobranca, type Status } from '../lib/api';
+import { dataHora } from '../lib/datas';
+import { lerCentavos, reais } from '../lib/dinheiro';
 
 const STATUS: Record<Status, { nome: string; cor: string }> = {
   PENDENTE: { nome: 'Pendente', cor: 'bg-amber-100 text-amber-900' },

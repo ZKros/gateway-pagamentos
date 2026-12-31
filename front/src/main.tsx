@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { ErroDaApi } from './api';
+import { ErroDaApi } from './lib/api';
 import './index.css';
 
 const cliente = new QueryClient({
